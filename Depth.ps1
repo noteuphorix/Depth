@@ -982,7 +982,7 @@ function Install-DefaultWingetApps {
 
         Stop-BlockingInstallerProcesses
 
-        $result = Invoke-WingetProcess -ArgumentList "install --id $App --silent --accept-source-agreements --accept-package-agreements"
+        $result = Invoke-WingetProcess -ArgumentList "install --id $App --silent --accept-source-agreements --accept-package-agreements --scope machine"
         
         switch ($result.ExitCode) {
             0            { Write-Host "Successfully installed $App" -ForegroundColor Green }
