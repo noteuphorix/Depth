@@ -2952,7 +2952,7 @@ function Uninstall-Bloat {
     $DesktopList = @()
     Write-Host "Forcing removal of bloatware for ALL users..." -ForegroundColor Cyan
 
-    # Dell SupportAssist's desktop install keeps its Store app in place, so remove the desktop parts
+    # Dell SupportAssist and Optimizer are desktop installs. SupportAssist's keeps its Store app in place, so remove the desktop parts
     # first and let the loop below clean up the Store app and provisioned copy afterwards
     $CheckExit = {
         param($Name, $Code)
@@ -2965,14 +2965,21 @@ function Uninstall-Bloat {
         }
     }
 
-    # Dell's own setup uninstallers (Remediation, OS Recovery Plugin) also remove their MSI parts
+    # Dell's own setup uninstallers (Remediation, OS Recovery Plugin, Optimizer) also remove their MSI parts
     $UninstallKeys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
                      'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
     $Bundles = Get-ItemProperty $UninstallKeys -ErrorAction SilentlyContinue |
-        Where-Object { $_.DisplayName -like "*SupportAssist*" -and $_.QuietUninstallString }
+        Where-Object {
+            ($_.DisplayName -like "*SupportAssist*" -and $_.QuietUninstallString) -or
+            ($_.DisplayName -like "Dell Optimizer*" -and $_.UninstallString -like '"*DellOptimizer.exe"*')
+        }
 
     foreach ($Item in $Bundles) {
-        if ($Item.QuietUninstallString -match '^"([^"]+)"\s*(.*)$') {
+        # Optimizer's InstallShield uninstaller has no quiet string, so add -silent or it opens a wizard and waits
+        $Command = $Item.QuietUninstallString
+        if (-not $Command) { $Command = "$($Item.UninstallString) -silent" }
+
+        if ($Command -match '^"([^"]+)"\s*(.*)$') {
             $Exe = $Matches[1]
             $Arguments = $Matches[2].Trim() -split '\s+'
 
@@ -2985,7 +2992,7 @@ function Uninstall-Bloat {
     }
 
     # Anything left (including the main SupportAssist app) is removed by MSI product code
-    $Msis = Get-Package -Name "*SupportAssist*" -ProviderName msi -ErrorAction SilentlyContinue
+    $Msis = Get-Package -Name "*SupportAssist*", "Dell Optimizer*" -ProviderName msi -ErrorAction SilentlyContinue
 
     foreach ($Item in $Msis) {
         Stop-BlockingInstallerProcesses
