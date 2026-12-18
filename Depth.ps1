@@ -2853,6 +2853,7 @@ function Stop-BlockingInstallerProcesses {
         Shared helper, called once per app right before the install is
         attempted from Install-ClientCustomLocalApps, Install-ClientCustomWingetApps,
         Install-DefaultWingetApps, Install-O365 and Install-PassedWingetApp.
+        Also called before each Dell SupportAssist desktop uninstall in Uninstall-Bloat.
     #>
     [CmdletBinding()]
     param()
@@ -2948,7 +2949,51 @@ function Uninstall-Bloat {
 
     $ProcessedList = @()
     $ProvisionedList = @()
+    $DesktopList = @()
     Write-Host "Forcing removal of bloatware for ALL users..." -ForegroundColor Cyan
+
+    # Dell SupportAssist's desktop install keeps its Store app in place, so remove the desktop parts
+    # first and let the loop below clean up the Store app and provisioned copy afterwards
+    $CheckExit = {
+        param($Name, $Code)
+        switch ($Code) {
+            0       { return $true }
+            3010    { Write-Host "  $Name removed, reboot required" -ForegroundColor Gray; return $true }
+            1605    { Write-Host "  $Name already removed" -ForegroundColor Gray; return $false }
+            1618    { Write-Host "Failed to remove: $Name (another install is running, reboot and run again)" -ForegroundColor Red; return $false }
+            default { Write-Host "Failed to remove: $Name (exit code $Code)" -ForegroundColor Red; return $false }
+        }
+    }
+
+    # Dell's own setup uninstallers (Remediation, OS Recovery Plugin) also remove their MSI parts
+    $UninstallKeys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    $Bundles = Get-ItemProperty $UninstallKeys -ErrorAction SilentlyContinue |
+        Where-Object { $_.DisplayName -like "*SupportAssist*" -and $_.QuietUninstallString }
+
+    foreach ($Item in $Bundles) {
+        if ($Item.QuietUninstallString -match '^"([^"]+)"\s*(.*)$') {
+            $Exe = $Matches[1]
+            $Arguments = $Matches[2].Trim() -split '\s+'
+
+            Stop-BlockingInstallerProcesses
+
+            Write-Host "Removing: $($Item.DisplayName) (Desktop)" -ForegroundColor Yellow
+            & $Exe @Arguments | Out-Null
+            if (& $CheckExit $Item.DisplayName $LASTEXITCODE) { $DesktopList += $Item.DisplayName }
+        }
+    }
+
+    # Anything left (including the main SupportAssist app) is removed by MSI product code
+    $Msis = Get-Package -Name "*SupportAssist*" -ProviderName msi -ErrorAction SilentlyContinue
+
+    foreach ($Item in $Msis) {
+        Stop-BlockingInstallerProcesses
+
+        Write-Host "Removing: $($Item.Name) (Desktop)" -ForegroundColor Yellow
+        & msiexec.exe /x $Item.FastPackageReference /qn /norestart | Out-Null
+        if (& $CheckExit $Item.Name $LASTEXITCODE) { $DesktopList += $Item.Name }
+    }
 
     # Provisioned packages get installed into every new profile, so they must be removed too
     $ProvisionedPackages = Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue
@@ -2994,6 +3039,7 @@ function Uninstall-Bloat {
     Write-Host "`nFinished processing bloatware." -ForegroundColor Cyan
     Write-Host "Items successfully removed: $($ProcessedList.Count)" -ForegroundColor Gray
     Write-Host "Provisioned packages removed: $($ProvisionedList.Count)" -ForegroundColor Gray
+    Write-Host "Desktop apps removed: $($DesktopList.Count)" -ForegroundColor Gray
 }
 
 # --- Source: src\functions\Uninstall-OfficeLanguagePacks.ps1 ---

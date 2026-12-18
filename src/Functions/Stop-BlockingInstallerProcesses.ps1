@@ -18,6 +18,7 @@ function Stop-BlockingInstallerProcesses {
         Shared helper, called once per app right before the install is
         attempted from Install-ClientCustomLocalApps, Install-ClientCustomWingetApps,
         Install-DefaultWingetApps, Install-O365 and Install-PassedWingetApp.
+        Also called before each Dell SupportAssist desktop uninstall in Uninstall-Bloat.
     #>
     [CmdletBinding()]
     param()
