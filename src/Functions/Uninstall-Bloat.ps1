@@ -42,6 +42,21 @@ function Uninstall-Bloat {
         }
     }
 
+    # Dell's uninstallers fail intermittently, so try each one up to 3 times before giving up
+    $InvokeWithRetry = {
+        param($Exe, $Arguments)
+        for ($Attempt = 1; $Attempt -le 3; $Attempt++) {
+            Stop-BlockingInstallerProcesses
+
+            & $Exe @Arguments | Out-Null
+            $Code = $LASTEXITCODE
+            if ($Code -in 0, 3010, 1605 -or $Attempt -eq 3) { break }
+
+            Write-Host "  Attempt $Attempt failed (exit code $Code), retrying..." -ForegroundColor DarkYellow
+        }
+        return $Code
+    }
+
     # Dell's own setup uninstallers (Remediation, OS Recovery Plugin, Optimizer) also remove their MSI parts
     $UninstallKeys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
                      'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
@@ -60,11 +75,9 @@ function Uninstall-Bloat {
             $Exe = $Matches[1]
             $Arguments = $Matches[2].Trim() -split '\s+'
 
-            Stop-BlockingInstallerProcesses
-
             Write-Host "Removing: $($Item.DisplayName) (Desktop)" -ForegroundColor Yellow
-            & $Exe @Arguments | Out-Null
-            if (& $CheckExit $Item.DisplayName $LASTEXITCODE) { $DesktopList += $Item.DisplayName }
+            $Code = & $InvokeWithRetry $Exe $Arguments
+            if (& $CheckExit $Item.DisplayName $Code) { $DesktopList += $Item.DisplayName }
         }
     }
 
@@ -72,11 +85,9 @@ function Uninstall-Bloat {
     $Msis = Get-Package -Name "*SupportAssist*", "Dell Optimizer*" -ProviderName msi -ErrorAction SilentlyContinue
 
     foreach ($Item in $Msis) {
-        Stop-BlockingInstallerProcesses
-
         Write-Host "Removing: $($Item.Name) (Desktop)" -ForegroundColor Yellow
-        & msiexec.exe /x $Item.FastPackageReference /qn /norestart | Out-Null
-        if (& $CheckExit $Item.Name $LASTEXITCODE) { $DesktopList += $Item.Name }
+        $Code = & $InvokeWithRetry "msiexec.exe" @("/x", $Item.FastPackageReference, "/qn", "/norestart")
+        if (& $CheckExit $Item.Name $Code) { $DesktopList += $Item.Name }
     }
 
     # Provisioned packages get installed into every new profile, so they must be removed too
