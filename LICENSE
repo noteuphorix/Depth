@@ -1,0 +1,37 @@
+Copyright (c) 2025-2026 noteuphorix. All rights reserved.
+
+This software and its source code, including all scripts, GUI layouts,
+images, and associated files in this repository (collectively, "Depth"),
+are the proprietary property of the copyright holder.
+
+No part of Depth may be copied, modified, merged, published, distributed,
+sublicensed, sold, or used to create derivative works, in whole or in part,
+without the prior written permission of the copyright holder. Viewing this
+repository does not grant any license or right to use its contents.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+-------------------------------------------------------------------------------
+THIRD-PARTY SOFTWARE: Chris Titus Tech's Windows Utility (WinUtil)
+-------------------------------------------------------------------------------
+
+The "CTT WinUtil" option in Depth (the RunCTTWinUtilCustom function in
+src/Functions/CTTWinUtil.ps1, wired up in Main.ps1 and compiled into
+Depth.ps1) launches WinUtil, which is created and maintained by Chris Titus
+(Chris Titus Tech). All credit for WinUtil and the tweaks it performs belongs
+to Chris Titus and the WinUtil contributors.
+
+  Project:  https://github.com/ChrisTitusTech/winutil
+  Website:  https://christitus.com
+  License:  MIT License, Copyright (c) Chris Titus
+
+WinUtil is not bundled with or redistributed by Depth. It is downloaded at
+runtime directly from https://christitus.com/win and is governed solely by
+its own MIT License, not by the "All rights reserved" terms above. Depth
+claims no ownership of WinUtil. Use of WinUtil is subject to its license
+and to any terms set by its author.
