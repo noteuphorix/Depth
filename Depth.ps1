@@ -3023,7 +3023,13 @@ function Uninstall-Bloat {
         if ($Package) {
             foreach ($Item in $Package) {
                 $FullName = $Item.PackageFullName
-                
+
+                # System components can't be removed, so don't report them as failures
+                if ($Item.NonRemovable) {
+                    Write-Host "Skipping: $App (system app, can't be removed)" -ForegroundColor Gray
+                    continue
+                }
+
                 Write-Host "Removing: $App (System-wide)" -ForegroundColor Yellow
                 
                 try {
@@ -3046,7 +3052,16 @@ function Uninstall-Bloat {
                 Remove-AppxProvisionedPackage -Online -PackageName $Item.PackageName -ErrorAction Stop | Out-Null
                 $ProvisionedList += $App
             } catch {
-                Write-Host "Failed to remove: $App (Provisioned)" -ForegroundColor Red
+                # Remove-AppxPackage -AllUsers usually deprovisions too, so check it's actually still there before calling it a failure
+                $StillThere = Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue |
+                    Where-Object PackageName -eq $Item.PackageName
+
+                if (-not $StillThere) {
+                    Write-Host "  $App already deprovisioned" -ForegroundColor Gray
+                    $ProvisionedList += $App
+                } else {
+                    Write-Host "Failed to remove: $App (Provisioned) - $($_.Exception.Message)" -ForegroundColor Red
+                }
             }
         }
     }
